@@ -38,7 +38,7 @@ services:
       retries: 10
 
   grafana:
-    image: grafana/grafana:12.1.1
+    image: grafana/grafana:13.3.1
     container_name: tem-pad-grafana
     ports:
       - "127.0.0.1:3000:3000"
