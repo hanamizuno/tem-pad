@@ -8,14 +8,12 @@ on:
     paths:
       - "uv.lock"
       - "pyproject.toml"
-      - "Dockerfile"
       - ".github/workflows/security.yml"
   pull_request:
     branches: [main]
     paths:
       - "uv.lock"
       - "pyproject.toml"
-      - "Dockerfile"
       - ".github/workflows/security.yml"
   schedule:
     - cron: "0 0 * * 1" # Every Monday at 00:00 UTC

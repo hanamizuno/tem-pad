@@ -14,6 +14,4 @@ Keep these documents complementary to the code and to `README.md` — record the
 
 ## Index
 
-* [devcontainer-agent-runtime.md](devcontainer-agent-runtime.md) — Dev Container as AI agent runtime: host config inheritance, isolation modes and limits, venv/cache isolation.
-
-tem-pad 自体のアーキテクチャ (収集 → JSONL → Alloy → Loki → Grafana) は利用者向けの [/docs/architecture.md](/docs/architecture.md) を参照。このディレクトリには Dev Container や sbx など、開発環境のノートだけを置く。
+tem-pad 自体のアーキテクチャ (収集 → JSONL → Alloy → Loki → Grafana) は利用者向けの [/docs/architecture.md](/docs/architecture.md) を参照。このディレクトリには sbx など、開発環境のノートだけを置く (現在は該当なし)。
