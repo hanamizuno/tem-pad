@@ -25,6 +25,7 @@ When the status of an ADR changes, update both the frontmatter `tags:` and the `
 
 ## Index
 
+* [0005-retire-devcontainer.md](0005-retire-devcontainer.md) — Dev Container を廃止し、AI エージェントの実行環境を sbx に一本化する。
 * [0004-src-layout-and-top-level-tests.md](0004-src-layout-and-top-level-tests.md) — src レイアウトと top-level `tests/` を採用する (テンプレートの co-located tests 規約からの変更とその理由)。
 * [0003-jsonl-decoupled-pipeline.md](0003-jsonl-decoupled-pipeline.md) — Collector は Loki へ直接 push せず JSONL を介して Alloy に渡す。
-* [0002-coexist-sbx-with-devcontainer.md](0002-coexist-sbx-with-devcontainer.md) — Run sbx alongside the Dev Container as a staged migration, and the criteria for retiring the latter's agent tooling.
+* [0002-coexist-sbx-with-devcontainer.md](0002-coexist-sbx-with-devcontainer.md) — Superseded by ADR-0005. Run sbx alongside the Dev Container as a staged migration.
