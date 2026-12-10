@@ -80,6 +80,7 @@
 ## Grafana Alloy / Loki / Grafana
 
 - Alloy 1.19.2、Loki 3.5.3、Grafana 12.1.1 でサンプル JSONL の end-to-end (JSONL → Alloy → Loki → label 付与) を Linux コンテナ上で確認した。macOS ネイティブの Alloy でも設定ファイルは同一。
+- Loki 3.7.10 のイメージは `loki` バイナリだけを含み、shell も `wget` もない (2026-12-09 に確認)。コンテナ内から `/ready` を叩けないため、`compose.yaml` では Loki の healthcheck を定義せず、Grafana も Loki の準備完了を待たない。Loki 3.7.10 / Grafana 13.3.2 で、起動・datasource 経由の照会・ダッシュボード 4 枚の登録を Linux コンテナ上で確認した。
 - `loki.source.file` は `local.file_match` で glob を展開する構成にした。positions は `--storage.path` 配下に保存される。
 - Loki は `schema v13` + TSDB、`retention_period: 2160h` (90 日)、compactor で削除。`discover_service_name: []` で自動 `service_name` label を無効化。
 - `decision` が null のイベントに label を付けないため、Alloy では `stage.match` の selector (`| json | decision =~ "allow|deny|unknown"`) で条件付きで `stage.labels` を適用している。無条件に適用すると label 値が `"<no value>"` になることを確認した。

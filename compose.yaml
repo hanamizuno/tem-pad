@@ -31,11 +31,9 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3100/ready | grep -q ready"]
-      interval: 15s
-      timeout: 5s
-      retries: 10
+    # healthcheck は定義しない。Loki 3.6 以降のイメージは loki バイナリだけを含み、
+    # shell も wget もないため、コンテナ内から /ready を叩けない。
+    # 起動確認はホストから: curl -s http://127.0.0.1:3100/ready
 
   grafana:
     image: grafana/grafana:13.3.2
@@ -57,9 +55,10 @@ services:
       - ./deploy/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./deploy/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
+    # Loki の準備完了は待たない (上記のとおり healthcheck がない)。
+    # Grafana は datasource が未起動でも立ち上がり、Loki が ready になれば照会できる
     depends_on:
-      loki:
-        condition: service_healthy
+      - loki
     restart: unless-stopped
     deploy:
       resources:
