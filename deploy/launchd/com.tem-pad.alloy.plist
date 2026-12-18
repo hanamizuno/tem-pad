@@ -26,7 +26,7 @@
     <key>TEM_PAD_DATA_DIR</key>
     <string>__HOME__/.local/share/tem-pad</string>
     <key>TEM_PAD_LOKI_URL</key>
-    <string>http://127.0.0.1:3100</string>
+    <string>http://127.0.0.1:13100</string>
     <key>TEM_PAD_HOST</key>
     <string>__HOST__</string>
     <!-- Docker AI Governance の native audit を使わない場合、存在しない

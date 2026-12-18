@@ -5,7 +5,7 @@
 //
 // 配置: deploy/alloy/config.alloy をそのまま使い、環境依存の値は環境変数
 // TEM_PAD_DATA_DIR / TEM_PAD_LOKI_URL / TEM_PAD_HOST で渡す (docs/setup.md)。
-// 既定値は ~/.local/share/tem-pad と http://127.0.0.1:3100。
+// 既定値は ~/.local/share/tem-pad と http://127.0.0.1:13100。
 
 // ---------------------------------------------------------------------------
 // 1. tem-pad の正規化 JSONL (events/<source>.jsonl)

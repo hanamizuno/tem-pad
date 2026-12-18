@@ -94,4 +94,5 @@
 | Envelope | 8 フィールド | 8 フィールド + `event_id` | 重複排除と Loki 上での同一性確認のため |
 | Tailscale devices の周期 | 10 分 | `collect tailscale` 内で `devices_interval_seconds` (既定 600 秒) で実行頻度を抑える | launchd の job を 1 つにまとめるため |
 | launchd | source ごとの job | `collect all` を 60 秒ごと 1 job | 各 Collector が自前で間隔・overlap を持つため。分けたい場合は plist を複製する |
+| ホスト側のポート | Loki 3100 / Grafana 3000 | Loki 13100 / Grafana 13000 (コンテナ内は既定のまま) | 既定のポートは他の開発作業 (dev server など) と衝突しやすい。実際に 3000 番の衝突で Grafana のポートが公開されないまま起動した |
 | データ置き場 | `~/.local/share/tem-pad` | 同じ (README に理由を記載) | パスに空白がなく Alloy/launchd/sudoers の記述が単純 |
