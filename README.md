@@ -25,10 +25,10 @@ sbx policy log ─────────┤       raw 保存 → normalize →
                   Grafana Alloy (macOS ネイティブ)   ← Docker native audit JSONL も直接 tail
                         │  push (source/host/kind/decision だけを label に)
                         ▼
-                  Loki (Docker Compose, 127.0.0.1:3100, 90 日保持)
+                  Loki (Docker Compose, 127.0.0.1:13100, 90 日保持)
                         │
                         ▼
-                  Grafana (Docker Compose, 127.0.0.1:3000)
+                  Grafana (Docker Compose, 127.0.0.1:13000)
 ```
 
 Collector は Loki へ直接 push せず、JSONL を介して疎結合にしています。これにより、Loki が止まっていても収集を続けられ、Loki/Grafana を作り直しても raw と JSONL から復元でき、将来は別のバックエンドにも移せます。詳しくは [docs/architecture.md](docs/architecture.md) を参照してください。
@@ -48,7 +48,7 @@ docker compose up -d
 
 # 4. Alloy を起動 (Homebrew 例)
 brew install grafana/grafana/alloy
-TEM_PAD_DATA_DIR=$HOME/.local/share/tem-pad TEM_PAD_LOKI_URL=http://127.0.0.1:3100 \
+TEM_PAD_DATA_DIR=$HOME/.local/share/tem-pad TEM_PAD_LOKI_URL=http://127.0.0.1:13100 \
 TEM_PAD_HOST=$(hostname -s) TEM_PAD_DOCKER_AUDIT_DIR=$HOME/Library/Logs/com.docker.sandboxes/sandboxes/auditkit \
 alloy run --storage.path=$HOME/.local/share/tem-pad/alloy deploy/alloy/config.alloy
 

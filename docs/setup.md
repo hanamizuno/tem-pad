@@ -99,8 +99,8 @@ cp example.env .env
 $EDITOR .env                      # GRAFANA_ADMIN_PASSWORD を設定
 docker compose up -d
 docker compose ps
-curl -s http://127.0.0.1:3100/ready
-open http://127.0.0.1:3000        # admin / .env のパスワード
+curl -s http://127.0.0.1:13100/ready
+open http://127.0.0.1:13000        # admin / .env のパスワード
 ```
 
 - どちらも `127.0.0.1` にだけ bind しており、LAN には公開しない。
@@ -131,7 +131,7 @@ Alloy を手動で起動して確認する場合:
 
 ```bash
 TEM_PAD_DATA_DIR=$HOME/.local/share/tem-pad \
-TEM_PAD_LOKI_URL=http://127.0.0.1:3100 \
+TEM_PAD_LOKI_URL=http://127.0.0.1:13100 \
 TEM_PAD_HOST=$(hostname -s) \
 TEM_PAD_DOCKER_AUDIT_DIR=$HOME/Library/Logs/com.docker.sandboxes/sandboxes/auditkit \
 alloy run --server.http.listen-addr=127.0.0.1:12345 --storage.path=$HOME/.local/share/tem-pad/alloy deploy/alloy/config.alloy
@@ -145,7 +145,7 @@ alloy run --server.http.listen-addr=127.0.0.1:12345 --storage.path=$HOME/.local/
 
 ```bash
 uv run python scripts/make_sample_events.py /tmp/tem-pad-sample/events --now
-TEM_PAD_DATA_DIR=/tmp/tem-pad-sample TEM_PAD_LOKI_URL=http://127.0.0.1:3100 TEM_PAD_HOST=sample \
+TEM_PAD_DATA_DIR=/tmp/tem-pad-sample TEM_PAD_LOKI_URL=http://127.0.0.1:13100 TEM_PAD_HOST=sample \
 TEM_PAD_DOCKER_AUDIT_DIR=/tmp/tem-pad-sample/auditkit \
 alloy run --storage.path=/tmp/tem-pad-sample/alloy deploy/alloy/config.alloy
 # Grafana Explore で {source="docker-sandbox"} | json
@@ -169,10 +169,10 @@ raw ログは `general.raw_retention_days` (既定 180 日) を過ぎると、`c
 
 ## 10. リモートから Grafana を見る (Tailscale Serve)
 
-Grafana は `127.0.0.1:3000` にしか bind していない。Tailnet 内から見るには Mac Studio で Tailscale Serve を使う。
+Grafana は `127.0.0.1:13000` にしか bind していない。Tailnet 内から見るには Mac Studio で Tailscale Serve を使う。
 
 ```bash
-tailscale serve --bg https+insecure://127.0.0.1:3000   # または: tailscale serve --bg 3000
+tailscale serve --bg https+insecure://127.0.0.1:13000   # または: tailscale serve --bg 13000
 tailscale serve status
 ```
 
@@ -184,7 +184,7 @@ tailscale serve status
 tem-pad doctor                       # すべて OK か WARN
 tem-pad collect all                  # 各 source の fetched/written が出る
 tem-pad inspect -n 20                # JSONL に書かれている
-curl -s 'http://127.0.0.1:3100/loki/api/v1/label/source/values'   # 4 source が見える
+curl -s 'http://127.0.0.1:13100/loki/api/v1/label/source/values'   # 4 source が見える
 ```
 
 Grafana → Dashboards → tem-pad フォルダに Overview / AI Agent / Mac Network / Tailscale がある。
@@ -198,4 +198,5 @@ Grafana → Dashboards → tem-pad フォルダに Overview / AI Agent / Mac Net
 | `Little Snitch access available: NG` | sudoers の設定、Little Snitch のターミナルアクセス許可、`cli_path` を確認 |
 | `Docker / sbx CLI available: NG` | `sbx ls` で認証状態を確認し、必要なら `sbx login` |
 | Alloy が送信できない (`timestamp too old`) | JSONL の timestamp が 7 日以上前。`reject_old_samples_max_age` を延ばすか、古い行を別の場所へ移す |
+| `http://127.0.0.1:13000` に接続できない | `docker compose ps` の PORTS が空なら、起動時にポートが衝突して公開されていない。`lsof -nP -iTCP:13000 -sTCP:LISTEN` で使用中のプロセスを確認して止め、`docker compose up -d --force-recreate grafana` で作り直す |
 | Grafana に何も出ない | `http://127.0.0.1:12345` で `loki.source.file` の targets を確認する。`TEM_PAD_DATA_DIR` と glob が合っているかも確認 |

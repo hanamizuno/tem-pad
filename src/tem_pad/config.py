@@ -123,8 +123,8 @@ class DockerSandboxConfig:
 class EndpointsConfig:
     """``[endpoints]`` セクション。doctor が疎通確認に使う URL。"""
 
-    loki_url: str = "http://127.0.0.1:3100"
-    grafana_url: str = "http://127.0.0.1:3000"
+    loki_url: str = "http://127.0.0.1:13100"
+    grafana_url: str = "http://127.0.0.1:13000"
     alloy_url: str = "http://127.0.0.1:12345"
 
 
@@ -272,8 +272,8 @@ def config_from_dict(raw: dict[str, Any]) -> Config:
 
     ep_raw = _section(raw, "endpoints")
     endpoints = EndpointsConfig(
-        loki_url=str(ep_raw.get("loki_url") or "http://127.0.0.1:3100").rstrip("/"),
-        grafana_url=str(ep_raw.get("grafana_url") or "http://127.0.0.1:3000").rstrip("/"),
+        loki_url=str(ep_raw.get("loki_url") or "http://127.0.0.1:13100").rstrip("/"),
+        grafana_url=str(ep_raw.get("grafana_url") or "http://127.0.0.1:13000").rstrip("/"),
         alloy_url=str(ep_raw.get("alloy_url") or "http://127.0.0.1:12345").rstrip("/"),
     )
 

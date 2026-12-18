@@ -56,6 +56,6 @@ policy_log_limit = 1000
 
 [endpoints]
 # doctor の疎通確認に使う
-loki_url = "http://127.0.0.1:3100"
-grafana_url = "http://127.0.0.1:3000"
+loki_url = "http://127.0.0.1:13100"
+grafana_url = "http://127.0.0.1:13000"
 alloy_url = "http://127.0.0.1:12345"
