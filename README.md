@@ -123,7 +123,7 @@ Grafana Explore での例:
 
 ## Docker Sandboxes の 2 方式について
 
-Docker の native audit log (JSON Lines) は **Docker AI Governance の有償プランと組織ポリシーの強制適用** が前提で、個人アカウントでは生成されません。そのため個人環境では、`mode = "auto"` のとき自動的に `policy-log` (`sbx policy log --json`) にフォールバックします。
+Docker の native audit log (JSON Lines) は **Docker AI Governance の有償プランと組織ポリシーの強制適用** が前提とされています。ただし実機 (2026-12) では native audit の JSONL が生成されており、`mode = "auto"` は native として動きました。JSONL がない環境では、`mode = "auto"` のとき自動的に `policy-log` (`sbx policy log --json`) にフォールバックします。
 
 | | native audit | policy-log (fallback) |
 |---|---|---|

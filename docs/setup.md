@@ -30,9 +30,9 @@ mkdir -p ~/.local/share/tem-pad && chmod 700 ~/.local/share/tem-pad
 
 長く運用するため、API access token ではなく OAuth client を使う。
 
-1. Tailscale 管理コンソール → Settings → OAuth clients → Generate OAuth client。
-2. scope は **読み取りのみ** を選ぶ。必要なのは device 一覧と Configuration audit log の読み取りで、現行 UI の scope 名では `devices:core:read` と `logs:configuration:read` に当たる (最新の名称は作成画面で確認する)。書き込み系の scope は付けない。tag は device の書き込み scope でのみ必須なので不要。
-3. client ID と client secret を控える。secret はこの 1 回しか表示されない。
+1. Tailscale 管理コンソール → Settings → Trust credentials → **Credential** → **OAuth** を選ぶ (以前の「OAuth clients」ページは Trust credentials に統合された)。作成できるのは Owner / Admin / Network admin / IT admin で、Network admin は `devices:core` 系の scope を付けられない。
+2. scope は **読み取りのみ** を選ぶ。必要なのは device 一覧と Configuration audit log の読み取りで、scope 名は `devices:core:read` と `logs:configuration:read`。作成画面では操作ごとに Read / Write を選ぶので、該当する 2 つを Read にする。書き込み系の scope は付けない。tag は device の書き込み scope でのみ必須なので不要。
+3. **Generate credential** を押し、表示された client ID と client secret を控える。secret はこの画面を閉じると再表示できない。
 
 ### secret の保存
 
@@ -89,7 +89,7 @@ root の LaunchDaemon で `tem-pad collect little-snitch` だけを動かす方�
 
 ## 6. Docker Sandboxes
 
-- 個人アカウントでは Docker AI Governance の native audit JSONL は生成されないため、`mode = "auto"` は `sbx policy log --json` を使う。`sbx policy log --json --limit 5` が動くことを確認する。
+- native audit JSONL が生成されない環境では、`mode = "auto"` は `sbx policy log --json` を使う。`sbx policy log --json --limit 5` が動くことを確認する。どちらになるかは `tem-pad doctor` の `Docker Sandbox audit mode` で分かる。
 - AI Governance が有効な環境では、`~/Library/Logs/com.docker.sandboxes/sandboxes/auditkit/*.jsonl` を Alloy が直接読む。このとき `tem-pad doctor` の `Docker Sandbox audit mode` は `native` と表示され、Collector は自動的に収集しなくなる。
 
 ## 7. Loki / Grafana (Docker Compose)
