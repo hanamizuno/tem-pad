@@ -8,8 +8,7 @@
   (deploy/alloy/config.alloy)。読むのは書き込み済みの ``.jsonl`` だけで、
   ``.tmp`` は読まない。
 * **policy-log**: ``sbx policy log --json`` の出力から正規化する fallback。
-  native audit は有償の AI Governance プランと組織ポリシーが前提で、
-  個人アカウントでは生成されないため、個人環境では通常こちらになる。
+  native audit の JSONL が生成されない環境ではこちらになる。
 
 ``sbx policy log`` は接続ごとの記録ではなく、sandbox・host・判定の組ごとの
 集計 (件数と最終時刻) である。そのため前回のスナップショットとの差分から

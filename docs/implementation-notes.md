@@ -21,7 +21,7 @@
 | 項目 | 指示書の想定 | 確認できた現行仕様 | 対応 |
 |---|---|---|---|
 | 認証 | OAuth client 優先 | client credentials: `POST /api/v2/oauth/token` に `client_id` / `client_secret` (form)。`access_token` を Bearer で使う (Go client `oauth.go`, issue #15969)。API access token は Basic 認証のユーザー名 | 両対応。OAuth があれば優先 |
-| scope | 最小限 | 読み取り scope は `devices:core:read` と `logs:configuration:read` という名称 (検索スニペットで確認。`tailscale.com/kb/1623` 本文は未確認) | `oauth_scopes` は既定で空 (client に付与した全 scope を使う)。client 作成時に UI 上の名称を確認するよう setup.md に記載 |
+| scope | 最小限 | 読み取り scope は `devices:core:read` (`GET /tailnet/{tailnet}/devices`) と `logs:configuration:read` (`GET /tailnet/{tailnet}/logging/configuration`)。2026-12-18 に公式ドキュメント (Trust credentials) で確認。OAuth client の作成画面は Settings → Trust credentials に移っている | `oauth_scopes` は既定で空 (client に付与した全 scope を使う)。作成手順は setup.md に記載 |
 | 監査ログ API | `GET /api/v2/tailnet/{tailnet}/logging/configuration?start=&end=` | エンドポイントは存在を確認 (Go client の `LoggingResource` は logstream 設定と network flow logs のみで、configuration audit の取得メソッドは v2.10.1 時点で未実装)。レスポンスは `{"logs": [...]}`、エントリは `eventGroupID`, `origin`, `actor{id,loginName,displayName,type}`, `target{id,name,type,property}`, `action`, `old`, `new`, `eventTime`, `deferredAt` (公式 KB の要約から) | 上記フィールドを payload に写し、未知フィールドは `payload.extra` に残す。`target.type` の実際の値 (`NODE`, `USER`, `POLICY_FILE` 等) は **実機で要確認**。`kind` 判定は部分一致なので多少の違いは吸収する |
 | 共有 device | - | OAuth token では他 tailnet から共有された device が一覧に出ない (issue #16911) | 制約として記載のみ |
 | device API | `GET /api/v2/tailnet/{tailnet}/devices` | `fields=all` で詳細フィールドを含む。`nodeId` が推奨識別子 | `fields=all` で取得し、`nodeId` をキーに差分 |
@@ -52,13 +52,14 @@
 
 | 項目 | 指示書の想定 | 現行仕様 | 対応 |
 |---|---|---|---|
-| native audit | Docker AI Governance の JSONL があれば Alloy で直接 tail | **有償の AI Governance プラン + 強制された組織ポリシー + サインイン済みユーザーが前提。個人アカウントは非対応。** 出力先 macOS: `~/Library/Logs/com.docker.sandboxes/sandboxes/auditkit/audit-<utc>-<uuid>-<seq>.jsonl`。`.tmp` に書いて atomic rename、5 分/1000 件/50 MiB で確定。`.jsonl` は自動削除されない (削除は収集側の責任) | `mode = auto` は `.jsonl` の存在で判定。Alloy は `*.jsonl` のみ読む。個人環境では policy-log にフォールバック |
+| native audit | Docker AI Governance の JSONL があれば Alloy で直接 tail | **有償の AI Governance プラン + 強制された組織ポリシー + サインイン済みユーザーが前提 (ドキュメントの記載)。** ただし実機 (2026-12-18) では JSONL が生成されており、`auto` は native と判定された。生成される条件は未確認。 出力先 macOS: `~/Library/Logs/com.docker.sandboxes/sandboxes/auditkit/audit-<utc>-<uuid>-<seq>.jsonl`。`.tmp` に書いて atomic rename、5 分/1000 件/50 MiB で確定。`.jsonl` は自動削除されない (削除は収集側の責任) | `mode = auto` は `.jsonl` の存在で判定。Alloy は `*.jsonl` のみ読む。個人環境では policy-log にフォールバック |
 | record schema | - | 共通: `audit_event_id`, `timestamp`, `schema_version` (例 1.82.0), `category` (MANAGEMENT/EVALUATION/EXECUTION), `decision` (`AUDIT_DECISION_ALLOW/DENY/APPROVAL_REQUIRED/APPROVED/REJECTED`), `username`, `user_email`, `org_id`, `org_name`, `audit_session_id`, `resource_id`, `os`, `app_version`, `client_name`, `hostname`, `deny_reason[]`, `action_type`, `agent`。`action_type`: `session`, `network_egress`, `filesystem_mount`, `tool_invocation`, `resource_read`, `server_registration`, `prompt`, `network_execution`, `filesystem_execution`, `tool_execution`, `resource_execution`, `policy_sync`, `pii_detection`, `c_score_report`, `policy_action` | Alloy 側で `action_type` → `kind`、`decision` → allow/deny に写す。`user_email` を含むため Loki に入れる前に除去したい場合は `stage.replace` を追加する |
 | fallback | `sbx policy log --json` | 存在を確認。`--limit N`, `--type network`, sandbox 名の位置引数。表示列は SANDBOX / TYPE / HOST / PROXY / RULE / REASON / LAST SEEN / COUNT、Blocked と Allowed に分かれる。**記録は network のみ**、filesystem は未対応。JSON のキー名はドキュメントに記載なし | 配列と `{blocked: [...], allowed: [...]}` の両形式、キー名の候補 (`sandbox`, `host`, `proxy`, `rule`, `reason`, `last_seen`/`lastSeen`, `count`, `decision`) に対応。集計値なので前回との差分だけをイベント化 |
 | PROXY 列 | - | `forward` / `forward-bypass` / `transparent` / `network` / `browser-open` | payload.proxy にそのまま保存 |
 
 ### 実機で確認すること
 
+- 実機は native で動いているため、以下の policy-log 経路は実機で未検証のまま。
 - `sbx policy log --json --limit 5` の出力形式 (トップレベルが配列か、blocked/allowed で分かれるか、`last_seen` の形式)。確認後に fixture を置き換える。
 - `--limit` が `--json` と併用できるか。できなければ `policy_log_limit` を無視する実装に変える。
 
@@ -82,6 +83,7 @@
 - Alloy 1.19.2、Loki 3.5.3、Grafana 12.1.1 でサンプル JSONL の end-to-end (JSONL → Alloy → Loki → label 付与) を Linux コンテナ上で確認した。macOS ネイティブの Alloy でも設定ファイルは同一。
 - Loki 3.7.10 のイメージは `loki` バイナリだけを含み、shell も `wget` もない (2026-12-09 に確認)。コンテナ内から `/ready` を叩けないため、`compose.yaml` では Loki の healthcheck を定義せず、Grafana も Loki の準備完了を待たない。Loki 3.7.10 / Grafana 13.3.2 で、起動・datasource 経由の照会・ダッシュボード 4 枚の登録を Linux コンテナ上で確認した。
 - `loki.source.file` は `local.file_match` で glob を展開する構成にした。positions は `--storage.path` 配下に保存される。
+- 初回起動時、Alloy は既存の JSONL を先頭から読む。Loki は `reject_old_samples_max_age` (168h) より古い行を `timestamp too old` (HTTP 400) で拒否するので、7 日より前の分は取り込まれない。Alloy のログにエラーが出るが、新しい行の取り込みには影響しない。
 - Loki は `schema v13` + TSDB、`retention_period: 2160h` (90 日)、compactor で削除。`discover_service_name: []` で自動 `service_name` label を無効化。
 - `decision` が null のイベントに label を付けないため、Alloy では `stage.match` の selector (`| json | decision =~ "allow|deny|unknown"`) で条件付きで `stage.labels` を適用している。無条件に適用すると label 値が `"<no value>"` になることを確認した。
 
