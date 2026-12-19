@@ -66,6 +66,26 @@ def test_invalid_types_rejected():
         config_from_dict({"tailscale": {"api_key": "plain-text-secret"}})
 
 
+def test_audit_ignore_token_actors_from_config_or_env(monkeypatch: pytest.MonkeyPatch):
+    env_name = "TEM_PAD_TAILSCALE_AUDIT_IGNORE_TOKEN_ACTORS"
+    monkeypatch.delenv(env_name, raising=False)
+    assert config_from_dict({}).tailscale.audit_ignore_token_actors == []
+    assert config_from_dict({}).tailscale.audit_interval_seconds == 600
+
+    # 設定ファイルになければ環境変数 (カンマ区切り) を使う
+    monkeypatch.setenv(env_name, "kOwnCNTRL, kSecondCNTRL ,")
+    assert config_from_dict({}).tailscale.audit_ignore_token_actors == ["kOwnCNTRL", "kSecondCNTRL"]
+
+    # 設定ファイルの指定が環境変数より優先される。空の配列でも同じ
+    from_file = config_from_dict({"tailscale": {"audit_ignore_token_actors": ["kFileCNTRL"]}})
+    assert from_file.tailscale.audit_ignore_token_actors == ["kFileCNTRL"]
+    empty = config_from_dict({"tailscale": {"audit_ignore_token_actors": []}})
+    assert empty.tailscale.audit_ignore_token_actors == []
+
+    with pytest.raises(ConfigError):
+        config_from_dict({"tailscale": {"audit_ignore_token_actors": "kOwnCNTRL"}})
+
+
 def test_broken_toml(tmp_path: Path):
     path = tmp_path / "config.toml"
     path.write_text("[general\nhost = ", encoding="utf-8")

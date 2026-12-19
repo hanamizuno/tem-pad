@@ -20,6 +20,7 @@ import base64
 import contextlib
 import hashlib
 import json
+from collections.abc import Collection
 from datetime import datetime, timedelta
 from typing import Any, cast
 from urllib.parse import urlencode
@@ -182,6 +183,27 @@ def audit_kind(entry: dict[str, Any]) -> str:
         if any(needle in target_type for needle in needles):
             return kind
     return "audit_other"
+
+
+def is_ignored_token_issue(entry: dict[str, Any], ignored_actors: Collection[str]) -> bool:
+    """指定した actor による access token の発行記録かどうか。
+
+    OAuth client は API を呼ぶたびに access token を発行し、Tailscale はそれを
+    ``CREATE`` / ``OAUTH_ACCESS_TOKEN`` として監査ログに残す。tem-pad 自身の発行記録を
+    イベントにしないための判定で、他の actor や他の操作は対象にしない。
+    """
+    if not ignored_actors:
+        return False
+    if str(entry.get("action") or "").upper() != "CREATE":
+        return False
+    target_type = str(as_str_dict(entry.get("target")).get("type") or "").upper()
+    if "ACCESS_TOKEN" not in target_type:
+        return False
+    actor = as_str_dict(entry.get("actor"))
+    return any(
+        isinstance(actor.get(key), str) and actor[key] in ignored_actors
+        for key in ("id", "loginName", "displayName")
+    )
 
 
 def audit_event_id(entry: dict[str, Any]) -> str:
@@ -362,40 +384,12 @@ class TailscaleCollector:
         new_state = dict(state)
 
         # --- Configuration audit log ---
-        start = _audit_window_start(state, ctx.now, cfg)
-        entries = [
-            sanitize_dict(entry) for entry in client.configuration_audit_logs(start, ctx.now)
-        ]
-        if not ctx.dry_run:
-            ctx.raw.write_json(
-                SOURCE,
-                "audit",
-                {
-                    "start": format_timestamp(start),
-                    "end": format_timestamp(ctx.now),
-                    "logs": entries,
-                },
-            )
-        for entry in entries:
-            try:
-                events.append(normalize_audit_entry(entry, host, ctx.now))
-            except Exception as exc:  # noqa: BLE001
-                # 1 件の異常で全体を止めず unknown として残す
-                warnings.append(f"audit entry を正規化できませんでした: {type(exc).__name__}")
-                events.append(
-                    Event(
-                        timestamp=ctx.now,
-                        source=SOURCE,
-                        kind=KIND_UNKNOWN,
-                        host=host,
-                        event_id=audit_event_id(entry),
-                        payload={"raw": sanitize(entry)},
-                    )
-                )
-        new_state["audit_cursor"] = format_timestamp(ctx.now)
+        # 間隔に満たなければ API を呼ばない (呼ぶたびに access token の発行記録が増える)
+        if _due(state, "audit_cursor", ctx.now, cfg.audit_interval_seconds):
+            self._collect_audit(ctx, client, state, new_state, events, warnings)
 
         # --- Devices ---
-        if _devices_due(state, ctx.now, cfg.devices_interval_seconds):
+        if _due(state, "devices_fetched_at", ctx.now, cfg.devices_interval_seconds):
             devices = [sanitize_dict(device) for device in client.devices()]
             if not ctx.dry_run:
                 ctx.raw.write_json(SOURCE, "devices", {"devices": devices})
@@ -417,6 +411,54 @@ class TailscaleCollector:
 
         return CollectOutput(events=events, state=new_state, warnings=warnings)
 
+    def _collect_audit(
+        self,
+        ctx: CollectorContext,
+        client: TailscaleClient,
+        state: dict[str, Any],
+        new_state: dict[str, Any],
+        events: list[Event],
+        warnings: list[str],
+    ) -> None:
+        """監査ログを取得して ``events`` / ``new_state`` / ``warnings`` に反映する。"""
+        cfg = ctx.config.tailscale
+        host = ctx.config.general.host
+        ignored_actors = frozenset(cfg.audit_ignore_token_actors)
+        start = _audit_window_start(state, ctx.now, cfg)
+        entries = [
+            sanitize_dict(entry) for entry in client.configuration_audit_logs(start, ctx.now)
+        ]
+        if not ctx.dry_run:
+            # 除外する発行記録も raw には残す (証跡用)
+            ctx.raw.write_json(
+                SOURCE,
+                "audit",
+                {
+                    "start": format_timestamp(start),
+                    "end": format_timestamp(ctx.now),
+                    "logs": entries,
+                },
+            )
+        for entry in entries:
+            if is_ignored_token_issue(entry, ignored_actors):
+                continue
+            try:
+                events.append(normalize_audit_entry(entry, host, ctx.now))
+            except Exception as exc:  # noqa: BLE001
+                # 1 件の異常で全体を止めず unknown として残す
+                warnings.append(f"audit entry を正規化できませんでした: {type(exc).__name__}")
+                events.append(
+                    Event(
+                        timestamp=ctx.now,
+                        source=SOURCE,
+                        kind=KIND_UNKNOWN,
+                        host=host,
+                        event_id=audit_event_id(entry),
+                        payload={"raw": sanitize(entry)},
+                    )
+                )
+        new_state["audit_cursor"] = format_timestamp(ctx.now)
+
 
 def _audit_window_start(state: dict[str, Any], now: datetime, cfg: TailscaleConfig) -> datetime:
     cursor = state.get("audit_cursor")
@@ -428,8 +470,9 @@ def _audit_window_start(state: dict[str, Any], now: datetime, cfg: TailscaleConf
     return max(start, earliest)
 
 
-def _devices_due(state: dict[str, Any], now: datetime, interval: int) -> bool:
-    fetched = state.get("devices_fetched_at")
+def _due(state: dict[str, Any], key: str, now: datetime, interval: int) -> bool:
+    """state の ``key`` に記録した前回の取得時刻から ``interval`` 秒以上たったか。"""
+    fetched = state.get(key)
     if not isinstance(fetched, str) or not fetched:
         return True
     try:

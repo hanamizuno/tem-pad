@@ -18,6 +18,14 @@ save_raw = true
 tailnet = "-"
 audit_overlap_seconds = 60
 audit_initial_lookback_hours = 24
+# 監査ログの取得間隔 (秒)。OAuth client では API を呼ぶたびに access token を発行し、
+# その発行が監査ログに記録されるので、短くしすぎると発行記録ばかりになる
+audit_interval_seconds = 600
+# access token の発行記録 (CREATE OAUTH_ACCESS_TOKEN) のうち、イベント化しない actor。
+# tem-pad 用の OAuth client を指定する。値は `tem-pad inspect -s tailscale --json` の
+# payload.actor_id で確認できる。id / loginName / displayName のいずれかと完全一致で比較する。
+# 未指定なら環境変数 TEM_PAD_TAILSCALE_AUDIT_IGNORE_TOKEN_ACTORS (カンマ区切り) を使う
+# audit_ignore_token_actors = ["<actor_id>"]
 devices_interval_seconds = 600
 # 既定では環境変数 TAILSCALE_OAUTH_CLIENT_ID / TAILSCALE_OAUTH_CLIENT_SECRET から読む。
 # macOS キーチェーンから読む例:

@@ -55,6 +55,27 @@ oauth_client_secret = { command = ["security", "find-generic-password", "-w", "-
 
 `tem-pad doctor` で `Tailscale API reachable: devices=N` が出れば完了。初回の `collect tailscale` は device 一覧を基準として保存するだけで、差分イベントは 2 回目以降に出る。
 
+### 自分の access token 発行記録を除外する
+
+OAuth client は API を呼ぶたびに access token を発行し、Tailscale はそれを監査ログに `CREATE` / `OAUTH_ACCESS_TOKEN` として記録する。tem-pad 自身の発行記録がイベントに混ざらないよう、tem-pad 用 OAuth client の actor を指定する。
+
+1. 一度収集してから、発行記録の `payload.actor_id` を確認する。
+
+   ```bash
+   tem-pad inspect -s tailscale -g OAUTH_ACCESS_TOKEN -n 1 --json
+   ```
+
+2. その値を `config.toml` に書く。
+
+   ```toml
+   [tailscale]
+   audit_ignore_token_actors = ["<actor_id>"]
+   ```
+
+   環境変数 `TEM_PAD_TAILSCALE_AUDIT_IGNORE_TOKEN_ACTORS` (カンマ区切り) でも指定できる。両方あれば `config.toml` が優先される。
+
+除外するのは、指定した actor による access token の発行記録だけ。他の actor による発行や、同じ actor の他の操作はイベントになる。除外した記録も `raw/tailscale/` には残る。
+
 ## 4. Proton Pass
 
 1. `pass-cli` をインストールし、**利用者アカウント**でログインする (`pass-cli login`)。Agent 自身のセッションでは他の Agent の監査ログが見えないため、利用者セッションが必要。
@@ -157,7 +178,7 @@ alloy run --storage.path=/tmp/tem-pad-sample/alloy deploy/alloy/config.alloy
 
 | source | 実効間隔 | 仕組み |
 |---|---|---|
-| Tailscale audit | 60 秒ごとに API 呼び出し (60 秒 overlap) | 呼び出しが軽いので毎回実行。負荷を下げたい場合は plist の `StartInterval` を 300 にする |
+| Tailscale audit | 10 分 (`audit_interval_seconds`、60 秒 overlap) | state の `audit_cursor` で抑制。API を呼ぶたびに access token の発行が監査ログに残るため、毎回は呼ばない |
 | Tailscale devices | 10 分 (`devices_interval_seconds`) | state の `devices_fetched_at` で抑制 |
 | Proton Pass | 60 秒ごと | Agent ごとに `agent monitor` を実行 |
 | Little Snitch | 60 秒ごと (終端は現在時刻の 90 秒前) | 完了した 1 分区間だけを取る |

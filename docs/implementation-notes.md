@@ -94,6 +94,7 @@
 | ディレクトリ構成 | `tests/` にテスト | `tests/` (top-level) + `tests/fixtures/` | 指示書どおり。テンプレートの「co-located tests」規約からは変更し、AGENTS.md を更新 |
 | Python | 3.12+ | `requires-python >= 3.12`、開発環境は 3.14 | 互換性を広く保つ。`tomllib`/`datetime.UTC` は 3.11+ で利用可 |
 | Envelope | 8 フィールド | 8 フィールド + `event_id` | 重複排除と Loki 上での同一性確認のため |
+| Tailscale audit の周期 | 1 分 | `audit_interval_seconds` (既定 600 秒)。tem-pad 用 OAuth client の発行記録は `audit_ignore_token_actors` でイベント化しない (raw には残す) | OAuth client は API を呼ぶたびに access token を発行し、Tailscale がそれを `CREATE` / `OAUTH_ACCESS_TOKEN` (origin `CONFIG_API`) として監査ログに記録する。実機 (2026-12-19) では、毎分の収集で発行記録が 1 分ごとに増えた |
 | Tailscale devices の周期 | 10 分 | `collect tailscale` 内で `devices_interval_seconds` (既定 600 秒) で実行頻度を抑える | launchd の job を 1 つにまとめるため |
 | launchd | source ごとの job | `collect all` を 60 秒ごと 1 job | 各 Collector が自前で間隔・overlap を持つため。分けたい場合は plist を複製する |
 | ホスト側のポート | Loki 3100 / Grafana 3000 | Loki 13100 / Grafana 13000 (コンテナ内は既定のまま) | 既定のポートは他の開発作業 (dev server など) と衝突しやすい。実際に 3000 番の衝突で Grafana のポートが公開されないまま起動した |
