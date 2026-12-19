@@ -149,6 +149,8 @@ def cmd_config(config: Config, action: str) -> int:
             f" oauth_client_id={ts.oauth_client_id.describe()}"
             f" oauth_client_secret={ts.oauth_client_secret.describe()}"
             f" api_key={ts.api_key.describe()}"
+            f" audit_interval_seconds={ts.audit_interval_seconds}"
+            f" audit_ignore_token_actors={len(ts.audit_ignore_token_actors)} 件"
         ),
         f"proton_pass: enabled={pp.enabled} cli={pp.cli_path} redact_mode={pp.redact_mode}",
         f"little_snitch: enabled={ls.enabled} cli={ls.cli_path} use_sudo={ls.use_sudo}",

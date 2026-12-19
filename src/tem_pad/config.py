@@ -17,6 +17,8 @@ from tem_pad.secrets import SecretRef
 DEFAULT_CONFIG_PATH = Path("~/.config/tem-pad/config.toml")
 DEFAULT_DATA_DIR = Path("~/.local/share/tem-pad")
 CONFIG_ENV = "TEM_PAD_CONFIG"
+# 環境変数の名前であって secret の値ではない
+AUDIT_IGNORE_TOKEN_ACTORS_ENV = "TEM_PAD_TAILSCALE_AUDIT_IGNORE_TOKEN_ACTORS"  # noqa: S105
 
 DOCKER_SANDBOX_MODES = ("auto", "native", "policy-log", "disabled")
 DEFAULT_LITTLE_SNITCH_CLI = "/Applications/Little Snitch.app/Contents/Components/littlesnitch"
@@ -58,6 +60,15 @@ class TailscaleConfig:
     audit_initial_lookback_hours: int = 24
     # 1 回の取得でさかのぼる最大時間。長期停止後の大量取得を避ける
     audit_max_window_hours: int = 24 * 7
+    # 監査ログの取得間隔 (秒)。collect tailscale をこれより短い周期で実行しても、
+    # 間隔に満たなければ取得を省く。OAuth client では API を呼ぶたびに access token を
+    # 発行し、その発行が監査ログに記録されるため、毎分取得すると記録が 1 分ごとに増える
+    audit_interval_seconds: int = 600
+    # access token の発行記録 (CREATE OAUTH_ACCESS_TOKEN) のうち、イベント化しない actor。
+    # tem-pad 自身の OAuth client を指定して、自分の発行記録で埋もれるのを防ぐ。
+    # actor の id / loginName / displayName のいずれかと完全一致で比較する。
+    # 未指定なら環境変数 TEM_PAD_TAILSCALE_AUDIT_IGNORE_TOKEN_ACTORS (カンマ区切り) を使う
+    audit_ignore_token_actors: list[str] = field(default_factory=_empty_str_list)
     # device 一覧の取得間隔 (秒)。collect tailscale をこれより短い周期で実行しても、
     # 間隔に満たなければ device の取得は省く
     devices_interval_seconds: int = 600
@@ -220,6 +231,10 @@ def config_from_dict(raw: dict[str, Any]) -> Config:
         audit_overlap_seconds=_int(ts_raw, "audit_overlap_seconds", 60),
         audit_initial_lookback_hours=_int(ts_raw, "audit_initial_lookback_hours", 24),
         audit_max_window_hours=_int(ts_raw, "audit_max_window_hours", 24 * 7),
+        audit_interval_seconds=_int(ts_raw, "audit_interval_seconds", 600),
+        audit_ignore_token_actors=_str_list_or_env(
+            ts_raw, "audit_ignore_token_actors", AUDIT_IGNORE_TOKEN_ACTORS_ENV
+        ),
         devices_interval_seconds=_int(ts_raw, "devices_interval_seconds", 600),
         oauth_client_id=_secret(ts_raw, "oauth_client_id", "TAILSCALE_OAUTH_CLIENT_ID"),
         oauth_client_secret=_secret(ts_raw, "oauth_client_secret", "TAILSCALE_OAUTH_CLIENT_SECRET"),
@@ -322,6 +337,13 @@ def _str_list(section: dict[str, Any], key: str) -> list[str]:
     if not isinstance(value, list):
         raise ConfigError(f"{key} は文字列の配列で指定してください")
     return [str(item) for item in cast("list[Any]", value)]
+
+
+def _str_list_or_env(section: dict[str, Any], key: str, env_name: str) -> list[str]:
+    """設定ファイルのキーがあればそれを、なければ環境変数 (カンマ区切り) を使う。"""
+    if key in section:
+        return _str_list(section, key)
+    return [item.strip() for item in os.environ.get(env_name, "").split(",") if item.strip()]
 
 
 def _secret(section: dict[str, Any], key: str, default_env: str) -> SecretRef:

@@ -16,6 +16,7 @@ from tem_pad.collectors.tailscale import (
     audit_kind,
     device_snapshot,
     diff_devices,
+    is_ignored_token_issue,
     normalize_audit_entry,
 )
 from tem_pad.config import Config
@@ -149,6 +150,78 @@ def test_devices_fetch_is_throttled(ctx: CollectorContext, monkeypatch: pytest.M
     ctx.now = ctx.now + timedelta(minutes=2)
     run_collector(collector, ctx)
     assert [name for name, _ in stub.calls].count("devices") == 1
+
+
+def test_audit_fetch_is_throttled(ctx: CollectorContext, monkeypatch: pytest.MonkeyPatch):
+    stub = _StubClient([], [])
+    _patch_client(monkeypatch, stub)
+    collector = TailscaleCollector()
+    run_collector(collector, ctx)
+    # 間隔 (既定 600 秒) に満たない間は API を呼ばない
+    ctx.now = ctx.now + timedelta(minutes=2)
+    second = run_collector(collector, ctx)
+    assert second.ok
+    assert stub.calls == [("audit", stub.calls[0][1]), ("devices", None)]
+    # 間隔を過ぎたら、前回の取得時刻から overlap ぶん戻って取得する
+    ctx.now = ctx.now + timedelta(minutes=9)
+    run_collector(collector, ctx)
+    audit_calls = [args for name, args in stub.calls if name == "audit"]
+    assert len(audit_calls) == 2
+    start, end = audit_calls[1]
+    assert end == ctx.now
+    assert (ctx.now - timedelta(minutes=11) - start).total_seconds() == 60
+
+
+def _token_issue(actor_id: str, minute: int, *, action: str = "CREATE") -> dict[str, Any]:
+    return {
+        "origin": "CONFIG_API",
+        "actor": {"id": actor_id, "displayName": "OAuth client", "type": "OAUTH_CLIENT"},
+        "target": {"name": "OAuth access token", "type": "OAUTH_ACCESS_TOKEN"},
+        "action": action,
+        "eventTime": f"2026-09-06T08:{minute:02d}:00Z",
+    }
+
+
+def test_is_ignored_token_issue():
+    own = _token_issue("kOwnClientCNTRL", 0)
+    assert is_ignored_token_issue(own, {"kOwnClientCNTRL"})
+    # displayName / loginName での指定も受け付ける
+    assert is_ignored_token_issue(own, {"OAuth client"})
+    # 指定がなければ何も除外しない
+    assert not is_ignored_token_issue(own, set())
+    # 他の actor による発行と、同じ actor の他の操作は残す
+    assert not is_ignored_token_issue(_token_issue("kOtherCNTRL", 1), {"kOwnClientCNTRL"})
+    assert not is_ignored_token_issue(
+        _token_issue("kOwnClientCNTRL", 2, action="DELETE"), {"kOwnClientCNTRL"}
+    )
+    policy_update = {
+        "actor": {"id": "kOwnClientCNTRL"},
+        "target": {"type": "POLICY_FILE"},
+        "action": "CREATE",
+    }
+    assert not is_ignored_token_issue(policy_update, {"kOwnClientCNTRL"})
+
+
+def test_ignored_token_issues_are_not_emitted_but_kept_in_raw(
+    ctx: CollectorContext, config: Config, monkeypatch: pytest.MonkeyPatch
+):
+    config.tailscale.audit_ignore_token_actors = ["kOwnClientCNTRL"]
+    logs = [
+        _token_issue("kOwnClientCNTRL", 0),
+        _token_issue("kOwnClientCNTRL", 1),
+        _token_issue("kOtherCNTRL", 2),
+    ]
+    _patch_client(monkeypatch, _StubClient(logs, []))
+    result = run_collector(TailscaleCollector(), ctx)
+    assert result.ok
+    assert result.written == 1
+    lines = (config.events_dir / "tailscale.jsonl").read_text().splitlines()
+    assert [json.loads(line)["payload"]["actor_id"] for line in lines] == ["kOtherCNTRL"]
+    # raw には除外した記録も残る
+    raw_audit = next(
+        path for path in (config.raw_dir / "tailscale").iterdir() if "audit" in path.name
+    )
+    assert raw_audit.read_text().count("kOwnClientCNTRL") == 2
 
 
 def test_collector_error_is_contained(ctx: CollectorContext, monkeypatch: pytest.MonkeyPatch):
