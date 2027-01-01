@@ -14,7 +14,7 @@
 # 初期化: docker compose down -v     (Loki/Grafana のデータを削除)
 services:
   loki:
-    image: grafana/loki:3.7.10
+    image: grafana/loki:3.7.11
     container_name: tem-pad-loki
     command: ["-config.file=/etc/loki/config.yaml"]
     ports:
