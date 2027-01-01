@@ -39,7 +39,7 @@ services:
     # 起動確認はホストから: curl -s http://127.0.0.1:13100/ready
 
   grafana:
-    image: grafana/grafana:13.3.2
+    image: grafana/grafana:13.4.1
     container_name: tem-pad-grafana
     ports:
       - "127.0.0.1:13000:3000"
